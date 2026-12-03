@@ -1,7 +1,9 @@
 [repository]
 name = "hypr-peek"
 authors = ["hool1gan-dev"]
-commit_pins = []
+commit_pins = [
+    ["11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947", "c1c62999bf43df679c319205b712bffec66e17881aa9c467e9b48fd165a6cf92"], # v0.57.2
+]
 
 [peek]
 description = "Slide windows to the monitor edges and interact with the bare desktop"
