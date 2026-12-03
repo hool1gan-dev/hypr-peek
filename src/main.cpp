@@ -172,7 +172,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         if (!registerCommands(handle))
             notify("[peek] some hyprctl commands failed to register", CHyprColor(1.0, 0.6, 0.2, 1.0), 6000.0);
 
-        notify("[peek] loaded", CHyprColor(0.3, 1.0, 0.5, 1.0), 2500.0);
     } catch (...) {
         if (g_peek) {
             g_peek->shutdown();
