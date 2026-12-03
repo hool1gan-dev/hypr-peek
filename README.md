@@ -48,6 +48,20 @@ a desktop-icons layer for Hyprland. hypr-desk draws the wallpaper and icons on a
 bottom layer; Peek moves windows out of the way so that desktop remains visible
 and interactive during the effect.
 
+If gloview 0.3.1+ is also installed, gate Peek triggers on its state so the
+overview and Peek never run together:
+
+```lua
+hl.gesture({
+    fingers = 4,
+    direction = "up",
+    action = function()
+        if hl.plugin.gloview.is_open() then return end
+        hl.plugin.peek.open()
+    end,
+})
+```
+
 ## What this is not
 
 - A general-purpose overview or window-management plugin.
