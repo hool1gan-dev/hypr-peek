@@ -1,10 +1,16 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 struct lua_State;
 
 namespace peek {
+
+    struct GestureSpec {
+        int         fingers   = 0;
+        std::string direction = "any";
+    };
 
     struct Settings {
         int         revealPx        = 56;
@@ -14,6 +20,8 @@ namespace peek {
         bool        closeOnEscape   = false;
         std::string emptyClick      = "passthrough";
         std::string desktopNamespace = "hypr-desk";
+        bool        suppressGestures = false;
+        std::vector<GestureSpec> gestureAllow;
     };
 
     bool     registerConfigValues(void* handle);

@@ -65,6 +65,8 @@ and interactive during the effect.
 - Uses the existing `windowsMove` animation, so it follows the configured speed
   and bezier. Set `animate = false` to snap.
 - Per-monitor by default, with optional `all_monitors`.
+- Optional trackpad gesture suppression while Peek is open, with a finger and
+  direction allowlist so the Peek toggle gesture still works.
 - Desktop interaction stays live: icons, context menus, rename, drag and drop,
   and desktop keyboard focus work while Peek is open.
 - Left-clicking a window strip focuses that window and closes Peek. Other mouse
@@ -158,6 +160,8 @@ hl.plugin.peek.configure({
     close_on_escape = false,
     empty_click = "passthrough", -- "passthrough" or "close"
     desktop_namespace = "hypr-desk",
+    suppress_gestures = false,
+    gesture_allow = { "4up" },
 })
 ```
 
@@ -169,6 +173,8 @@ hl.config({
         peek = {
             reveal_px = 56,
             empty_click = "passthrough",
+            suppress_gestures = true,
+            gesture_allow = "4up,4down",
         },
     },
 })
@@ -188,6 +194,8 @@ reload; on reload the overrides are cleared and the config file is parsed again.
 | `close_on_escape` | `false` | close on Escape only when no layer surface has keyboard focus |
 | `empty_click` | `"passthrough"` | `"close"` makes a non-strip click close Peek and restore focus |
 | `desktop_namespace` | `"hypr-desk"` | desktop layer namespace used for focus checks |
+| `suppress_gestures` | `false` | block trackpad gestures while Peek is open except the allowlist |
+| `gesture_allow` | none | gesture allowlist, e.g. `{ "4up", "4down" }` |
 
 ## Animation
 
@@ -201,6 +209,37 @@ hl.animation({ leaf = "windowsMove", enabled = true, speed = 5, bezier = "defaul
 A separate `peek` animation leaf is not available in Hyprland 0.57: there is no
 public API for creating a new animation-tree node, and `hl.animation` rejects
 unknown leaves.
+
+## Gesture suppression
+
+`suppress_gestures = true` blocks trackpad swipe and pinch gestures while Peek is
+open, except for the gestures in `gesture_allow`. This is useful when another
+gesture (for example a 3-finger overview) conflicts with Peek.
+
+An allowlist entry is `<fingers><direction>`:
+
+- `4up` — four fingers up
+- `4down` — four fingers down
+- `4` or `4any` — any four-finger direction
+- `4horizontal`, `4vertical` — horizontal or vertical four-finger swipes
+
+Directions are evaluated after the same ~5 px threshold Hyprland uses, so a
+blocked gesture never reaches the trackpad gesture manager, `hl.gesture`
+callbacks, or another plugin such as gloview. A gesture already in progress
+when Peek opens is allowed to finish, so Peek cannot cut off its own opening
+gesture. Pinch gestures need an `any` entry for their finger count.
+
+Keybinds are not affected by this setting.
+
+For example, to keep a 4-finger Peek toggle while blocking a 3-finger gloview
+gesture:
+
+```lua
+hl.plugin.peek.configure({
+    suppress_gestures = true,
+    gesture_allow = { "4up" },
+})
+```
 
 ## Behaviour
 

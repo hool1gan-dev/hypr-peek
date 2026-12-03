@@ -124,7 +124,28 @@ namespace peek {
 
         struct {
             CHyprSignalListener configPreReload;
+            CHyprSignalListener swipeBegin;
+            CHyprSignalListener swipeUpdate;
+            CHyprSignalListener swipeEnd;
+            CHyprSignalListener pinchBegin;
+            CHyprSignalListener pinchUpdate;
+            CHyprSignalListener pinchEnd;
         } m_globalListeners;
+
+        struct SGestureFilterState {
+            bool                    active         = false;
+            bool                    beginForwarded = false;
+            bool                    allow          = false;
+            bool                    needsDirection = false;
+            bool                    blocked        = false;
+            bool                    exempt         = false;
+            int                     fingers        = 0;
+            Vector2D                totalDelta;
+            std::vector<GestureSpec> specs;
+        };
+
+        SGestureFilterState m_swipeFilter;
+        SGestureFilterState m_pinchFilter;
 
         UP<SEventLoopDoLaterLock> m_cleanupLock;
         SP<CEventLoopTimer> m_watchTimer;
@@ -192,6 +213,14 @@ namespace peek {
                 onConfigPreReload();
             });
 
+            auto& bus = Event::bus()->m_events;
+            m_globalListeners.swipeBegin = bus.gesture.swipe.begin.listen([this](const IPointer::SSwipeBeginEvent& e, Event::SCallbackInfo& info) { onSwipeBegin(e, info); });
+            m_globalListeners.swipeUpdate = bus.gesture.swipe.update.listen([this](const IPointer::SSwipeUpdateEvent& e, Event::SCallbackInfo& info) { onSwipeUpdate(e, info); });
+            m_globalListeners.swipeEnd = bus.gesture.swipe.end.listen([this](const IPointer::SSwipeEndEvent& e, Event::SCallbackInfo& info) { onSwipeEnd(e, info); });
+            m_globalListeners.pinchBegin = bus.gesture.pinch.begin.listen([this](const IPointer::SPinchBeginEvent& e, Event::SCallbackInfo& info) { onPinchBegin(e, info); });
+            m_globalListeners.pinchUpdate = bus.gesture.pinch.update.listen([this](const IPointer::SPinchUpdateEvent& e, Event::SCallbackInfo& info) { onPinchUpdate(e, info); });
+            m_globalListeners.pinchEnd = bus.gesture.pinch.end.listen([this](const IPointer::SPinchEndEvent& e, Event::SCallbackInfo& info) { onPinchEnd(e, info); });
+
             m_watchTimer = makeShared<CEventLoopTimer>(
                 std::nullopt, [](SP<CEventLoopTimer> self, void* data) { static_cast<SImpl*>(data)->onWatchTimer(); }, this);
             if (g_pEventLoopManager)
@@ -217,6 +246,14 @@ namespace peek {
 
             removeOpenListeners();
             m_globalListeners.configPreReload.reset();
+            m_globalListeners.swipeBegin.reset();
+            m_globalListeners.swipeUpdate.reset();
+            m_globalListeners.swipeEnd.reset();
+            m_globalListeners.pinchBegin.reset();
+            m_globalListeners.pinchUpdate.reset();
+            m_globalListeners.pinchEnd.reset();
+            m_swipeFilter = {};
+            m_pinchFilter = {};
 
             if (m_windowAtHook) {
                 HyprlandAPI::removeFunctionHook(m_handle, m_windowAtHook);
@@ -611,6 +648,9 @@ namespace peek {
         }
 
         void onConfigPreReload() {
+            m_swipeFilter = {};
+            m_pinchFilter = {};
+
             if (m_phase == EPhase::Closed)
                 return;
 
@@ -862,6 +902,164 @@ namespace peek {
 
             info.cancelled = true;
             requestClose(false, true, nullptr, "escape");
+        }
+
+        static std::string swipeDirection(const Vector2D& delta) {
+            if (std::abs(delta.x) > std::abs(delta.y))
+                return delta.x < 0 ? "left" : "right";
+            return delta.y < 0 ? "up" : "down";
+        }
+
+        static bool specMatchesDirection(const GestureSpec& spec, const std::string& direction) {
+            if (spec.direction == "any" || spec.direction == direction)
+                return true;
+            if (spec.direction == "horizontal" && (direction == "left" || direction == "right"))
+                return true;
+            if (spec.direction == "vertical" && (direction == "up" || direction == "down"))
+                return true;
+            return false;
+        }
+
+        void onSwipeBegin(const IPointer::SSwipeBeginEvent& event, Event::SCallbackInfo& info) {
+            m_swipeFilter = {};
+            m_swipeFilter.active  = true;
+            m_swipeFilter.fingers = event.fingers;
+
+            const auto settings = getSettings();
+            if (!settings.suppressGestures) {
+                m_swipeFilter.active = false;
+                return;
+            }
+
+            // Let a gesture that started before Peek opened finish; otherwise opening Peek
+            // with the gesture itself would cut off its own tail.
+            if (m_phase == EPhase::Closed) {
+                m_swipeFilter.exempt = true;
+                return;
+            }
+
+            bool fingersAllowed = false;
+            bool anyDirection   = false;
+            for (const auto& spec : settings.gestureAllow) {
+                if (spec.fingers != static_cast<int>(event.fingers))
+                    continue;
+                fingersAllowed = true;
+                if (spec.direction == "any")
+                    anyDirection = true;
+            }
+
+            if (!fingersAllowed) {
+                m_swipeFilter.blocked = true;
+                info.cancelled        = true;
+                return;
+            }
+
+            m_swipeFilter.specs          = settings.gestureAllow;
+            m_swipeFilter.beginForwarded = true;
+            m_swipeFilter.allow          = anyDirection;
+            m_swipeFilter.needsDirection = !anyDirection;
+        }
+
+        void onSwipeUpdate(const IPointer::SSwipeUpdateEvent& event, Event::SCallbackInfo& info) {
+            if (!m_swipeFilter.active)
+                return;
+
+            if (m_swipeFilter.exempt || m_swipeFilter.allow)
+                return;
+
+            if (m_swipeFilter.blocked) {
+                info.cancelled = true;
+                return;
+            }
+
+            if (!m_swipeFilter.needsDirection)
+                return;
+
+            m_swipeFilter.totalDelta += event.delta;
+
+            // Match Hyprland's own 5 px start threshold. Updates below it cannot have
+            // started the gesture manager yet, so passing them is safe.
+            if (std::abs(m_swipeFilter.totalDelta.x) < 5.0 && std::abs(m_swipeFilter.totalDelta.y) < 5.0)
+                return;
+
+            const auto direction = swipeDirection(m_swipeFilter.totalDelta);
+            for (const auto& spec : m_swipeFilter.specs) {
+                if (spec.fingers != m_swipeFilter.fingers)
+                    continue;
+                if (specMatchesDirection(spec, direction)) {
+                    m_swipeFilter.allow          = true;
+                    m_swipeFilter.needsDirection = false;
+                    return;
+                }
+            }
+
+            m_swipeFilter.blocked = true;
+            info.cancelled        = true;
+        }
+
+        void onSwipeEnd(const IPointer::SSwipeEndEvent&, Event::SCallbackInfo& info) {
+            if (!m_swipeFilter.active)
+                return;
+
+            if (!m_swipeFilter.exempt && !m_swipeFilter.allow && !m_swipeFilter.beginForwarded)
+                info.cancelled = true;
+
+            m_swipeFilter = {};
+        }
+
+        void onPinchBegin(const IPointer::SPinchBeginEvent& event, Event::SCallbackInfo& info) {
+            m_pinchFilter = {};
+            m_pinchFilter.active  = true;
+            m_pinchFilter.fingers = event.fingers;
+
+            const auto settings = getSettings();
+            if (!settings.suppressGestures) {
+                m_pinchFilter.active = false;
+                return;
+            }
+
+            if (m_phase == EPhase::Closed) {
+                m_pinchFilter.exempt = true;
+                return;
+            }
+
+            bool allowed = false;
+            for (const auto& spec : settings.gestureAllow) {
+                if (spec.fingers != static_cast<int>(event.fingers))
+                    continue;
+                if (spec.direction == "any") {
+                    allowed = true;
+                    break;
+                }
+            }
+
+            if (!allowed) {
+                m_pinchFilter.blocked = true;
+                info.cancelled        = true;
+                return;
+            }
+
+            m_pinchFilter.beginForwarded = true;
+            m_pinchFilter.allow          = true;
+        }
+
+        void onPinchUpdate(const IPointer::SPinchUpdateEvent&, Event::SCallbackInfo& info) {
+            if (!m_pinchFilter.active)
+                return;
+            if (m_pinchFilter.exempt || m_pinchFilter.allow)
+                return;
+            if (m_pinchFilter.blocked)
+                info.cancelled = true;
+        }
+
+        void onPinchEnd(const IPointer::SPinchEndEvent&, Event::SCallbackInfo& info) {
+            if (!m_pinchFilter.active)
+                return;
+
+            if (!m_pinchFilter.exempt && !m_pinchFilter.allow && !m_pinchFilter.beginForwarded)
+                info.cancelled = true;
+
+            m_pinchFilter = {};
         }
 
         void registerOpenListeners(bool closeOnEscape) {

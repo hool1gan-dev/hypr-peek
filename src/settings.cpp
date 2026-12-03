@@ -30,6 +30,8 @@ namespace peek {
             std::optional<bool>        closeOnEscape;
             std::optional<std::string> emptyClick;
             std::optional<std::string> desktopNamespace;
+            std::optional<bool>        suppressGestures;
+            std::optional<std::vector<GestureSpec>> gestureAllow;
         };
 
         SOverrides g_overrides;
@@ -41,6 +43,8 @@ namespace peek {
         SP<Config::Values::CBoolValue>   g_closeOnEscape;
         SP<Config::Values::CStringValue> g_emptyClick;
         SP<Config::Values::CStringValue> g_desktopNamespace;
+        SP<Config::Values::CBoolValue>   g_suppressGestures;
+        SP<Config::Values::CStringValue> g_gestureAllow;
 
         std::string trim(std::string s) {
             const auto notSpace = [](unsigned char c) { return !std::isspace(c); };
@@ -61,6 +65,116 @@ namespace peek {
             return "passthrough";
         }
 
+        bool parseGestureSpec(std::string text, GestureSpec& out, std::string& err) {
+            text = lower(trim(std::move(text)));
+
+            // Accept "4up", "4 up", "4-up", or just "4" (any direction).
+            std::string compact;
+            compact.reserve(text.size());
+            for (const char c : text) {
+                if (c == ' ' || c == ':' || c == '-')
+                    continue;
+                compact.push_back(c);
+            }
+
+            std::size_t i = 0;
+            while (i < compact.size() && std::isdigit(static_cast<unsigned char>(compact[i])))
+                ++i;
+
+            if (i == 0) {
+                err = std::format("peek: gesture allow entry '{}' is missing a finger count", text);
+                return false;
+            }
+
+            int fingers = 0;
+            try {
+                fingers = std::stoi(compact.substr(0, i));
+            } catch (...) {
+                err = std::format("peek: invalid gesture finger count in '{}'", text);
+                return false;
+            }
+
+            if (fingers < 2 || fingers > 9) {
+                err = std::format("peek: gesture finger count must be 2-9 in '{}'", text);
+                return false;
+            }
+
+            std::string direction = compact.substr(i);
+            if (direction.empty())
+                direction = "any";
+
+            if (direction != "any" && direction != "up" && direction != "down" && direction != "left" && direction != "right" && direction != "horizontal" &&
+                direction != "vertical") {
+                err = std::format("peek: unknown gesture direction '{}' in '{}'", direction, text);
+                return false;
+            }
+
+            out = {.fingers = fingers, .direction = direction};
+            return true;
+        }
+
+        bool parseGestureList(const std::string& text, std::vector<GestureSpec>& out, std::string& err) {
+            out.clear();
+
+            std::string current;
+            for (std::size_t i = 0; i <= text.size(); ++i) {
+                const char c = i < text.size() ? text[i] : ',';
+                if (c != ',' && c != ';') {
+                    current.push_back(c);
+                    continue;
+                }
+
+                if (trim(current).empty()) {
+                    current.clear();
+                    continue;
+                }
+
+                GestureSpec spec;
+                if (!parseGestureSpec(current, spec, err))
+                    return false;
+                out.push_back(spec);
+                current.clear();
+            }
+
+            return true;
+        }
+
+        bool parseGestureTable(lua_State* L, int idx, std::vector<GestureSpec>& out, std::string& err) {
+            out.clear();
+
+            if (lua_type(L, idx) == LUA_TSTRING) {
+                std::size_t len = 0;
+                const char* text = lua_tolstring(L, idx, &len);
+                return parseGestureList(text ? std::string{text, len} : std::string{}, out, err);
+            }
+
+            if (lua_type(L, idx) != LUA_TTABLE) {
+                err = "peek.configure: 'gesture_allow' must be a string or a table of strings";
+                return false;
+            }
+
+            lua_pushnil(L);
+            while (lua_next(L, idx) != 0) {
+                if (lua_type(L, -1) != LUA_TSTRING) {
+                    lua_pop(L, 2);
+                    err = "peek.configure: 'gesture_allow' entries must be strings";
+                    return false;
+                }
+
+                std::size_t len = 0;
+                const char* text = lua_tolstring(L, -1, &len);
+                GestureSpec spec;
+                if (!parseGestureSpec(text ? std::string{text, len} : std::string{}, spec, err)) {
+                    lua_pop(L, 2);
+                    return false;
+                }
+                out.push_back(spec);
+                lua_pop(L, 1);
+            }
+
+            return true;
+        }
+
         void applyOverrides(Settings& s) {
             if (g_overrides.revealPx)
                 s.revealPx = *g_overrides.revealPx;
@@ -76,6 +190,10 @@ namespace peek {
                 s.emptyClick = *g_overrides.emptyClick;
             if (g_overrides.desktopNamespace)
                 s.desktopNamespace = *g_overrides.desktopNamespace;
+            if (g_overrides.suppressGestures)
+                s.suppressGestures = *g_overrides.suppressGestures;
+            if (g_overrides.gestureAllow)
+                s.gestureAllow = *g_overrides.gestureAllow;
         }
 
         bool readBool(lua_State* L, int idx, bool& out, std::string& err, const std::string& key) {
@@ -179,6 +297,20 @@ namespace peek {
                 next.desktopNamespace = trim(value);
                 return {};
             }
+            if (key == "suppress_gestures") {
+                bool value = false;
+                if (!readBool(L, idx, value, err, key))
+                    return err;
+                next.suppressGestures = value;
+                return {};
+            }
+            if (key == "gesture_allow") {
+                std::vector<GestureSpec> value;
+                if (!parseGestureTable(L, idx, value, err))
+                    return err;
+                next.gestureAllow = std::move(value);
+                return {};
+            }
             return std::format("peek.configure: unknown key '{}'", key);
         }
 
@@ -201,6 +333,8 @@ namespace peek {
         g_closeOnEscape   = makeShared<Config::Values::CBoolValue>("plugin:peek:close_on_escape", "close peek on Escape when no layer has keyboard focus", false);
         g_emptyClick      = makeShared<Config::Values::CStringValue>("plugin:peek:empty_click", "passthrough or close", "passthrough");
         g_desktopNamespace = makeShared<Config::Values::CStringValue>("plugin:peek:desktop_namespace", "layer namespace of the desktop app", "hypr-desk");
+        g_suppressGestures = makeShared<Config::Values::CBoolValue>("plugin:peek:suppress_gestures", "block trackpad gestures while Peek is open except the allowlist", false);
+        g_gestureAllow = makeShared<Config::Values::CStringValue>("plugin:peek:gesture_allow", "comma-separated gesture allowlist, e.g. 4up or 4up,4down", "");
 
         add(g_revealPx);
         add(g_animate);
@@ -209,6 +343,8 @@ namespace peek {
         add(g_closeOnEscape);
         add(g_emptyClick);
         add(g_desktopNamespace);
+        add(g_suppressGestures);
+        add(g_gestureAllow);
 
         return ok;
     }
@@ -230,6 +366,14 @@ namespace peek {
             s.emptyClick = normalizeEmptyClick(g_emptyClick->value());
         if (g_desktopNamespace)
             s.desktopNamespace = trim(g_desktopNamespace->value());
+        if (g_suppressGestures)
+            s.suppressGestures = g_suppressGestures->value();
+        if (g_gestureAllow) {
+            std::vector<GestureSpec> specs;
+            std::string              err;
+            if (parseGestureList(g_gestureAllow->value(), specs, err))
+                s.gestureAllow = std::move(specs);
+        }
 
         applyOverrides(s);
 
