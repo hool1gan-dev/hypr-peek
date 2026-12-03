@@ -102,9 +102,13 @@ namespace peek {
             std::string direction = compact.substr(i);
             if (direction.empty())
                 direction = "any";
+            else if (direction == "zoomin")
+                direction = "pinchin";
+            else if (direction == "zoomout")
+                direction = "pinchout";
 
             if (direction != "any" && direction != "up" && direction != "down" && direction != "left" && direction != "right" && direction != "horizontal" &&
-                direction != "vertical") {
+                direction != "vertical" && direction != "pinch" && direction != "pinchin" && direction != "pinchout") {
                 err = std::format("peek: unknown gesture direction '{}' in '{}'", direction, text);
                 return false;
             }

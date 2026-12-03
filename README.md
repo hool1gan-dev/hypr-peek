@@ -161,7 +161,7 @@ hl.plugin.peek.configure({
     empty_click = "passthrough", -- "passthrough" or "close"
     desktop_namespace = "hypr-desk",
     suppress_gestures = false,
-    gesture_allow = { "4up" },
+    gesture_allow = { "4up", "4down" },
 })
 ```
 
@@ -222,12 +222,19 @@ An allowlist entry is `<fingers><direction>`:
 - `4down` — four fingers down
 - `4` or `4any` — any four-finger direction
 - `4horizontal`, `4vertical` — horizontal or vertical four-finger swipes
+- `4pinch` — both four-finger pinch directions
+- `4pinchin`, `4pinchout` — a specific four-finger pinch direction
+- `zoomin`/`zoomout` are accepted as aliases for `pinchin`/`pinchout`
 
 Directions are evaluated after the same ~5 px threshold Hyprland uses, so a
 blocked gesture never reaches the trackpad gesture manager, `hl.gesture`
 callbacks, or another plugin such as gloview. A gesture already in progress
 when Peek opens is allowed to finish, so Peek cannot cut off its own opening
-gesture. Pinch gestures need an `any` entry for their finger count.
+gesture.
+
+Pinch directions use the same naming as Hyprland: `pinch` allows both, while
+`pinchin`/`pinchout` are resolved after the first update that crosses Hyprland's
+0.1 scale threshold (`scale < 1` is treated as pinch-out, matching Hyprland).
 
 Keybinds are not affected by this setting.
 
@@ -237,7 +244,7 @@ gesture:
 ```lua
 hl.plugin.peek.configure({
     suppress_gestures = true,
-    gesture_allow = { "4up" },
+    gesture_allow = { "4up", "4down" },
 })
 ```
 

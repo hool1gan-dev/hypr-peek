@@ -1023,33 +1023,62 @@ namespace peek {
                 return;
             }
 
-            bool allowed = false;
+            bool allowAnyDirection = false;
+            bool needsDirection    = false;
             for (const auto& spec : settings.gestureAllow) {
                 if (spec.fingers != static_cast<int>(event.fingers))
                     continue;
-                if (spec.direction == "any") {
-                    allowed = true;
+
+                if (spec.direction == "any" || spec.direction == "pinch") {
+                    allowAnyDirection = true;
                     break;
                 }
+
+                if (spec.direction == "pinchin" || spec.direction == "pinchout")
+                    needsDirection = true;
             }
 
-            if (!allowed) {
+            if (!allowAnyDirection && !needsDirection) {
                 m_pinchFilter.blocked = true;
                 info.cancelled        = true;
                 return;
             }
 
+            m_pinchFilter.specs          = settings.gestureAllow;
             m_pinchFilter.beginForwarded = true;
-            m_pinchFilter.allow          = true;
+            m_pinchFilter.allow          = allowAnyDirection;
+            m_pinchFilter.needsDirection = !allowAnyDirection;
         }
 
-        void onPinchUpdate(const IPointer::SPinchUpdateEvent&, Event::SCallbackInfo& info) {
+        void onPinchUpdate(const IPointer::SPinchUpdateEvent& event, Event::SCallbackInfo& info) {
             if (!m_pinchFilter.active)
                 return;
             if (m_pinchFilter.exempt || m_pinchFilter.allow)
                 return;
-            if (m_pinchFilter.blocked)
+            if (m_pinchFilter.blocked) {
                 info.cancelled = true;
+                return;
+            }
+            if (!m_pinchFilter.needsDirection)
+                return;
+
+            // Match Hyprland's own pinch threshold and naming.
+            if (std::abs(event.scale - 1.F) < 0.1F)
+                return;
+
+            const std::string direction = event.scale < 1.F ? "pinchout" : "pinchin";
+            for (const auto& spec : m_pinchFilter.specs) {
+                if (spec.fingers != m_pinchFilter.fingers)
+                    continue;
+                if (spec.direction == "any" || spec.direction == "pinch" || spec.direction == direction) {
+                    m_pinchFilter.allow          = true;
+                    m_pinchFilter.needsDirection = false;
+                    return;
+                }
+            }
+
+            m_pinchFilter.blocked = true;
+            info.cancelled        = true;
         }
 
         void onPinchEnd(const IPointer::SPinchEndEvent&, Event::SCallbackInfo& info) {
