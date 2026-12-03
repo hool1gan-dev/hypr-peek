@@ -1,0 +1,10 @@
+[repository]
+name = "hypr-peek"
+authors = ["hool1gan-dev"]
+commit_pins = []
+
+[peek]
+description = "Slide windows to the monitor edges and interact with the bare desktop"
+authors = ["hool1gan-dev"]
+output = "build/peek.so"
+build = ["cmake -S . -B build -DCMAKE_BUILD_TYPE=Release", "cmake --build build -j"]
