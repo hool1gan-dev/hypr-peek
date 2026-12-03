@@ -185,7 +185,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         .name        = "peek",
         .description = "Slide windows to the monitor edges and interact with the bare desktop",
         .author      = "hool1gan-dev",
-        .version     = "0.1.1",
+        .version     = "0.1.2",
     };
 }
 
