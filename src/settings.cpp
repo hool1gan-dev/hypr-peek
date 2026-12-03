@@ -427,7 +427,7 @@ namespace peek {
             return 2;
         }
 
-        g_overrides = next;
+        g_overrides = std::move(next);
         lua_pushboolean(L, 1);
         return 1;
     }

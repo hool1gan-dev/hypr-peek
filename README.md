@@ -18,7 +18,7 @@ usable while the window strips occupy the screen edges.
 
 ## Status
 
-`0.1.0` — first public release of a personal project. It has been tested only
+`0.1.1` — adds optional trackpad gesture suppression. It has been tested only
 on the setup described below. Other Hyprland versions and other
 wlr-layer-shell desktops may work, but they are not supported.
 

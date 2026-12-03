@@ -71,7 +71,7 @@ namespace peek {
                     return fastResult;
             }
 
-            const auto ORIGINAL = g_origWindowAt(self, pos, properties, ignore);
+            auto ORIGINAL = g_origWindowAt(self, pos, properties, ignore);
             if (!g_filterHit || !g_implInstance)
                 return ORIGINAL;
 
@@ -80,7 +80,7 @@ namespace peek {
     }
 
     struct CPeek::SImpl {
-        enum class EPhase {
+        enum class EPhase : uint8_t {
             Closed,
             Open,
             Closing,
@@ -170,7 +170,11 @@ namespace peek {
         std::chrono::steady_clock::time_point m_closeStarted{};
 
         ~SImpl() {
-            shutdown();
+            try {
+                shutdown();
+            } catch (...) {
+                // Destructors must not escape into Hyprland's unload path.
+            }
         }
 
         bool init(void* handle) {
@@ -509,9 +513,8 @@ namespace peek {
                 }
             }
 
-            // Actual stacking may have changed (focus raise, right-click raise). Rebuild the
-            // cached hit order lazily on the next hit test.
-            m_hitOrderDirty = true;
+            // Refresh the cached stacking order once per tick, not once per hit test.
+            rebuildHitOrderFromWindowState();
         }
 
         void installPositionGuards() {
@@ -867,7 +870,7 @@ namespace peek {
 
             if (const auto TARGET = windowAt(cursor); TARGET) {
                 if (event.button != BTN_LEFT) {
-                    LOG(Log::INFO, "[peek] non-left click {} on strip, passing to window", event.button);
+                    LOG(Log::DEBUG, "[peek] non-left click {} on strip, passing to window", event.button);
                     m_hitOrderDirty = true;
                     return; // let right/middle clicks reach the window
                 }
@@ -923,7 +926,7 @@ namespace peek {
         void onSwipeBegin(const IPointer::SSwipeBeginEvent& event, Event::SCallbackInfo& info) {
             m_swipeFilter = {};
             m_swipeFilter.active  = true;
-            m_swipeFilter.fingers = event.fingers;
+            m_swipeFilter.fingers = static_cast<int>(event.fingers);
 
             const auto settings = getSettings();
             if (!settings.suppressGestures) {
@@ -1010,7 +1013,7 @@ namespace peek {
         void onPinchBegin(const IPointer::SPinchBeginEvent& event, Event::SCallbackInfo& info) {
             m_pinchFilter = {};
             m_pinchFilter.active  = true;
-            m_pinchFilter.fingers = event.fingers;
+            m_pinchFilter.fingers = static_cast<int>(event.fingers);
 
             const auto settings = getSettings();
             if (!settings.suppressGestures) {
@@ -1322,7 +1325,7 @@ namespace peek {
                     Desktop::focusState()->rawWindowFocus(nullptr, Desktop::FOCUS_REASON_DESKTOP_STATE_CHANGE);
 
                 Desktop::focusState()->rawSurfaceFocus(SURFACE);
-                LOG(Log::INFO, "[peek] focused desktop layer {}", found->m_namespace);
+                LOG(Log::DEBUG, "[peek] focused desktop layer {}", found->m_namespace);
                 return;
             }
         }
