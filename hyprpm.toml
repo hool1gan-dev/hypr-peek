@@ -2,7 +2,7 @@
 name = "hypr-peek"
 authors = ["hool1gan-dev"]
 commit_pins = [
-    ["11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947", "c1c62999bf43df679c319205b712bffec66e17881aa9c467e9b48fd165a6cf92"], # v0.57.2
+    ["11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947", "0bf35e2f9b5d84104de45681c89c915b3c9f7e7219b69f414dbccef9ea69ee11"], # v0.57.2
 ]
 
 [peek]
