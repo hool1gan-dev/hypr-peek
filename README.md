@@ -32,7 +32,7 @@ differs.
 
 ## What this is
 
-- A “show me the desktop” effect for Hyprland.
+- A “show me the desktop” effect for Hyprland, similar to Windows Aero Peek.
 - A way to keep the wallpaper, desktop icons, and desktop context menus
   interactive while windows are tucked into screen-edge strips.
 - An opinionated project that is still evolving; expect rough edges outside the
@@ -47,8 +47,10 @@ interactive during the effect. Without hypr-desk, Peek still works as a
 window-reveal effect; with it, the revealed desktop becomes a practical
 workspace. See the hypr-desk README for installation and autostart setup.
 
-If gloview 0.3.1+ is also installed, gate Peek triggers on its state so the
-overview and Peek never run together:
+If [my gloview fork](https://github.com/hool1gan-dev/gloview) 0.3.1+ is also
+installed, gate Peek triggers on its state so the overview and Peek never run
+together. The fork adds the `gloview.is_open` query used below; upstream gloview
+does not expose it:
 
 ```lua
 hl.gesture({
