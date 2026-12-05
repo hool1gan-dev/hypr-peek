@@ -1,26 +1,22 @@
 # hypr-peek
 
-> **Personal, vibe-coded project.** This is a personal Hyprland plugin
-> experiment. It is not a product, it is not professionally maintained, and it
-> is not intended for production or critical systems. The code was generated
-> with AI coding agents under the author's direction, and it has been checked
-> mainly by using it. Treat it as experimental software and use it at your own
-> risk.
+> **Personal project, written with AI.** The code was written by AI coding
+> agents under my direction. I set the requirements, supervised the work, and
+> tested the result on my own desktop. I use it daily and share it because
+> others may find it useful.
+>
+> This is not a product, and it is not intended for production or critical
+> systems. Use it at your own risk.
 
 `peek` slides every window on a monitor's active workspace toward the screen
 edges, leaving a narrow strip of each window visible around the perimeter. The
 wallpaper and a bottom-layer desktop stay visible and usable.
 
-The main use case is pairing Peek with
-[hypr-desk](https://github.com/hool1gan-dev/hypr-desk), the desktop-icons layer.
-With both running, icons, desktop context menus, rename, and drag-and-drop stay
-usable while the window strips occupy the screen edges.
-
 ## Status
 
-`0.1.2` — current release. It has been tested only on the setup described
-below. Other Hyprland versions and other wlr-layer-shell desktops may work,
-but they are not supported.
+`0.1.2` — current release of the project, built and tested on the setup
+described below. Other Hyprland versions and other wlr-layer-shell desktops may
+work, but they are not supported.
 
 ## Tested on
 
@@ -36,17 +32,20 @@ differs.
 
 ## What this is
 
-- A personal, vibe-coded “show me the desktop” effect for Hyprland.
+- A “show me the desktop” effect for Hyprland.
 - A way to keep the wallpaper, desktop icons, and desktop context menus
   interactive while windows are tucked into screen-edge strips.
-- Experimental software with no support guarantee.
+- An opinionated project that is still evolving; expect rough edges outside the
+  tested setup.
 
-## Companion app
+## Optional companion: hypr-desk
 
-The intended companion is [hypr-desk](https://github.com/hool1gan-dev/hypr-desk),
-a desktop-icons layer for Hyprland. hypr-desk draws the wallpaper and icons on a
-bottom layer; Peek moves windows out of the way so that desktop remains visible
-and interactive during the effect.
+[hypr-desk](https://github.com/hool1gan-dev/hypr-desk) is optional, but it is an
+incredibly useful addition. It draws desktop icons and the wallpaper on a bottom
+layer; Peek moves windows out of the way so that desktop remains visible and
+interactive during the effect. Without hypr-desk, Peek still works as a
+window-reveal effect; with it, the revealed desktop becomes a practical
+workspace. See the hypr-desk README for installation and autostart setup.
 
 If gloview 0.3.1+ is also installed, gate Peek triggers on its state so the
 overview and Peek never run together:
@@ -65,7 +64,7 @@ hl.gesture({
 ## What this is not
 
 - A general-purpose overview or window-management plugin.
-- A production-ready compositor extension.
+- A product or production-critical component.
 - A replacement for a full desktop environment.
 
 ## Features
@@ -96,8 +95,8 @@ hl.gesture({
 - Hyprland 0.57.2 with the Lua config system.
 - CMake 3.19 or newer, Ninja or Make, and a C++23 compiler.
 - `pkg-config`, Hyprland development headers, and Lua 5.5 development files.
-- A desktop layer (for example hypr-desk) on the bottom layer if you want
-  desktop interaction while Peek is open.
+- Optional: [hypr-desk](https://github.com/hool1gan-dev/hypr-desk) on the
+  bottom layer if you want a desktop to interact with while Peek is open.
 
 ## Build
 
