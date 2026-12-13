@@ -1,5 +1,11 @@
 # hypr-peek
 
+> **Archived — 2026-12-13**
+>
+> This project is no longer maintained. I have moved from Hyprland to
+> Umbriel + Noctalia, and the plugin targets Hyprland's compositor API.
+> The code and release history remain available for reference.
+
 > **Personal project, written with AI.** The code was written by AI coding
 > agents under my direction. I set the requirements, supervised the work, and
 > tested the result on my own desktop. I use it daily and share it because
